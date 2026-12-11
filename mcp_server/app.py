@@ -10,7 +10,7 @@ from urllib.parse import urlencode
 
 from fastapi import APIRouter, FastAPI, Form, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
 from mcp_server import config as mcp_cfg
 from mcp_server.auth import OAuthStateStore, verify_totp
@@ -104,6 +104,7 @@ async def oauth_protected_resource(request: Request) -> dict[str, Any]:
 
 
 @router.get("/.well-known/oauth-authorization-server")
+@router.get("/.well-known/openid-configuration")
 async def oauth_authorization_server(request: Request) -> dict[str, Any]:
     base = _resolve_public_base(request)
     return {
@@ -261,6 +262,27 @@ def _unauthorized_mcp_response(request: Request) -> JSONResponse:
     )
 
 
+@router.get("/")
+@router.get("/mcp")
+async def mcp_get(request: Request):
+    auth_header = request.headers.get("authorization", "")
+    if not auth_header.startswith("Bearer "):
+        return _unauthorized_mcp_response(request)
+    token = auth_header[len("Bearer "):].strip()
+    if _oauth_store.verify_access_token(token) is None:
+        return _unauthorized_mcp_response(request)
+
+    accept = (request.headers.get("accept") or "").lower()
+    if "text/event-stream" in accept:
+        async def _sse_keepalive():
+            yield ": connected\n\n"
+        return StreamingResponse(_sse_keepalive(), media_type="text/event-stream")
+    return JSONResponse(
+        content={"status": "ok", "protocol": "mcp-streamable-http", "endpoint": "/mcp"}
+    )
+
+
+@router.post("/")
 @router.post("/mcp")
 async def mcp_endpoint(request: Request):
     auth_header = request.headers.get("authorization", "")
@@ -291,7 +313,11 @@ async def mcp_endpoint(request: Request):
             "capabilities": {"tools": {"listChanged": False}},
             "serverInfo": {"name": "muse-workspace-mcp", "version": "0.1.0"},
         }
-        return JSONResponse(content={"jsonrpc": "2.0", "id": req_id, "result": result})
+        session_id = request.headers.get("mcp-session-id") or secrets.token_hex(16)
+        return JSONResponse(
+            content={"jsonrpc": "2.0", "id": req_id, "result": result},
+            headers={"Mcp-Session-Id": session_id},
+        )
 
     if method == "ping":
         return JSONResponse(content={"jsonrpc": "2.0", "id": req_id, "result": {}})
@@ -325,6 +351,7 @@ async def mcp_endpoint(request: Request):
     )
 
 
+@router.delete("/")
 @router.delete("/mcp")
 async def mcp_delete() -> Response:
     return Response(status_code=200)
