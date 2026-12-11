@@ -104,7 +104,28 @@ def test_oauth_2fa_flow_and_mcp_sandbox(tmp_path, monkeypatch):
             },
         )
         assert tok.status_code == 200
-        access_token = tok.json()["access_token"]
+        tok_json = tok.json()
+        assert tok_json["expires_in"] == 86400
+        access_token = tok_json["access_token"]
+        refresh_token = tok_json["refresh_token"]
+        assert refresh_token
+
+        # Access token cannot be used as refresh_token
+        bad_refresh = client.post(
+            "/oauth/token",
+            data={"grant_type": "refresh_token", "refresh_token": access_token},
+        )
+        assert bad_refresh.status_code == 400
+
+        # Refresh token issues a fresh access_token + refresh_token
+        refreshed = client.post(
+            "/oauth/token",
+            data={"grant_type": "refresh_token", "refresh_token": refresh_token},
+        )
+        assert refreshed.status_code == 200
+        assert refreshed.json()["expires_in"] == 86400
+        assert refreshed.json()["refresh_token"]
+        access_token = refreshed.json()["access_token"]
         headers = {"Authorization": f"Bearer {access_token}"}
 
         # 6. tools/list only exposes configured MCP_ALLOWED_TOOLS

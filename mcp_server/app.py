@@ -113,7 +113,7 @@ async def oauth_authorization_server(request: Request) -> dict[str, Any]:
         "token_endpoint": f"{base}/oauth/token",
         "registration_endpoint": f"{base}/oauth/register",
         "response_types_supported": ["code"],
-        "grant_types_supported": ["authorization_code"],
+        "grant_types_supported": ["authorization_code", "refresh_token"],
         "code_challenge_methods_supported": ["S256", "plain"],
         "token_endpoint_auth_methods_supported": ["none", "client_secret_post"],
     }
@@ -225,25 +225,34 @@ async def oauth_token(request: Request) -> JSONResponse:
         data = dict(form)
 
     grant_type = data.get("grant_type")
-    if grant_type != "authorization_code":
+    if grant_type == "authorization_code":
+        code = str(data.get("code") or "")
+        redirect_uri = str(data.get("redirect_uri") or "") or None
+        code_verifier = str(data.get("code_verifier") or "") or None
+        rec = _oauth_store.consume_code(
+            code=code,
+            redirect_uri=redirect_uri,
+            code_verifier=code_verifier,
+        )
+        if rec is None:
+            return JSONResponse(status_code=400, content={"error": "invalid_grant"})
+        subject = "muse-user"
+    elif grant_type == "refresh_token":
+        raw_refresh = str(data.get("refresh_token") or "")
+        payload = _oauth_store.verify_refresh_token(raw_refresh)
+        if payload is None:
+            return JSONResponse(status_code=400, content={"error": "invalid_grant"})
+        subject = str(payload.get("sub") or "muse-user")
+    else:
         return JSONResponse(status_code=400, content={"error": "unsupported_grant_type"})
 
-    code = str(data.get("code") or "")
-    redirect_uri = str(data.get("redirect_uri") or "") or None
-    code_verifier = str(data.get("code_verifier") or "") or None
-    rec = _oauth_store.consume_code(
-        code=code,
-        redirect_uri=redirect_uri,
-        code_verifier=code_verifier,
-    )
-    if rec is None:
-        return JSONResponse(status_code=400, content={"error": "invalid_grant"})
-
-    token = _oauth_store.mint_access_token(subject="muse-user", ttl_s=mcp_cfg.MCP_TOKEN_TTL_S)
+    token = _oauth_store.mint_access_token(subject=subject, ttl_s=mcp_cfg.MCP_TOKEN_TTL_S)
+    refresh_token = _oauth_store.mint_refresh_token(subject=subject, ttl_s=mcp_cfg.MCP_REFRESH_TOKEN_TTL_S)
     return JSONResponse(
         status_code=200,
         content={
             "access_token": token,
+            "refresh_token": refresh_token,
             "token_type": "Bearer",
             "expires_in": mcp_cfg.MCP_TOKEN_TTL_S,
             "scope": "mcp:tools",

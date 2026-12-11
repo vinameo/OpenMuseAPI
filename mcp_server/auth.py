@@ -102,7 +102,7 @@ class OAuthStateStore:
             "client_id": client_id,
             "client_name": payload.get("client_name") or "Remote MCP Client",
             "redirect_uris": redirect_uris,
-            "grant_types": payload.get("grant_types") or ["authorization_code"],
+            "grant_types": payload.get("grant_types") or ["authorization_code", "refresh_token"],
             "response_types": payload.get("response_types") or ["code"],
             "token_endpoint_auth_method": payload.get("token_endpoint_auth_method") or "none",
         }
@@ -144,13 +144,18 @@ class OAuthStateStore:
             return None
         return rec
 
-    def mint_access_token(self, *, subject: str = "muse-user", ttl_s: int = 86400) -> str:
-        payload = {"sub": subject, "exp": int(time.time()) + ttl_s, "jti": secrets.token_hex(8)}
+    def _mint_signed_token(self, *, subject: str, ttl_s: int, token_type: str) -> str:
+        payload = {
+            "sub": subject,
+            "typ": token_type,
+            "exp": int(time.time()) + ttl_s,
+            "jti": secrets.token_hex(8),
+        }
         raw = base64.urlsafe_b64encode(json.dumps(payload, separators=(",", ":")).encode("utf-8")).decode("ascii").rstrip("=")
         sig = hmac.new(self.signing_secret.encode("utf-8"), raw.encode("ascii"), hashlib.sha256).hexdigest()
         return f"{raw}.{sig}"
 
-    def verify_access_token(self, token: str) -> Optional[dict]:
+    def _verify_signed_token(self, token: str, *, expected_type: str) -> Optional[dict]:
         if not token or "." not in token:
             return None
         raw, _, sig = token.partition(".")
@@ -164,4 +169,19 @@ class OAuthStateStore:
             return None
         if int(payload.get("exp", 0)) < int(time.time()):
             return None
+        tok_type = payload.get("typ")
+        if tok_type is not None and tok_type != expected_type:
+            return None
         return payload
+
+    def mint_access_token(self, *, subject: str = "muse-user", ttl_s: int = 86400) -> str:
+        return self._mint_signed_token(subject=subject, ttl_s=ttl_s, token_type="access")
+
+    def verify_access_token(self, token: str) -> Optional[dict]:
+        return self._verify_signed_token(token, expected_type="access")
+
+    def mint_refresh_token(self, *, subject: str = "muse-user", ttl_s: int = 2592000) -> str:
+        return self._mint_signed_token(subject=subject, ttl_s=ttl_s, token_type="refresh")
+
+    def verify_refresh_token(self, token: str) -> Optional[dict]:
+        return self._verify_signed_token(token, expected_type="refresh")

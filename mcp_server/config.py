@@ -22,6 +22,7 @@ MCP_PASSWORD: str = os.environ.get("MCP_PASSWORD", "").strip()
 MCP_TOTP_SECRET: str = os.environ.get("MCP_TOTP_SECRET", "").strip().replace(" ", "").upper()
 MCP_TOKEN_SECRET: str = os.environ.get("MCP_TOKEN_SECRET", "").strip()
 MCP_TOKEN_TTL_S: int = max(300, int(os.environ.get("MCP_TOKEN_TTL_S", "86400")))
+MCP_REFRESH_TOKEN_TTL_S: int = max(3600, int(os.environ.get("MCP_REFRESH_TOKEN_TTL_S", "2592000")))
 MCP_ISSUER_NAME: str = os.environ.get("MCP_ISSUER_NAME", "MuseWorkspaceMCP")
 
 # Sandbox: Allowed directories, tools, and commands
