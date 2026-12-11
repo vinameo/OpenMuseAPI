@@ -8,7 +8,7 @@ import secrets
 from typing import Any, Optional
 from urllib.parse import urlencode
 
-from fastapi import FastAPI, Form, Request, Response
+from fastapi import APIRouter, FastAPI, Form, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
@@ -88,29 +88,11 @@ def _render_login_html(
 </html>"""
 
 
-app = FastAPI(title="Muse Workspace MCP", version="0.1.0")
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+router = APIRouter(tags=["mcp"])
 
 
-@app.get("/health")
-async def health() -> dict[str, Any]:
-    return {
-        "status": "ok",
-        "service": "muse-workspace-mcp",
-        "allowed_roots": [str(p) for p in mcp_cfg.get_allowed_roots()],
-        "allowed_tools": sorted(mcp_cfg.get_allowed_tools()),
-        "allowed_commands": sorted(mcp_cfg.get_allowed_commands()),
-        "auth_configured": bool(mcp_cfg.MCP_PASSWORD and mcp_cfg.MCP_TOTP_SECRET),
-    }
-
-
-@app.get("/.well-known/oauth-protected-resource")
-@app.get("/.well-known/oauth-protected-resource/mcp")
+@router.get("/.well-known/oauth-protected-resource")
+@router.get("/.well-known/oauth-protected-resource/mcp")
 async def oauth_protected_resource(request: Request) -> dict[str, Any]:
     base = _resolve_public_base(request)
     return {
@@ -121,7 +103,7 @@ async def oauth_protected_resource(request: Request) -> dict[str, Any]:
     }
 
 
-@app.get("/.well-known/oauth-authorization-server")
+@router.get("/.well-known/oauth-authorization-server")
 async def oauth_authorization_server(request: Request) -> dict[str, Any]:
     base = _resolve_public_base(request)
     return {
@@ -136,14 +118,14 @@ async def oauth_authorization_server(request: Request) -> dict[str, Any]:
     }
 
 
-@app.post("/oauth/register")
+@router.post("/oauth/register")
 async def oauth_register(request: Request) -> JSONResponse:
     payload = await request.json()
     record = _oauth_store.register_client(payload if isinstance(payload, dict) else {})
     return JSONResponse(status_code=201, content=record)
 
 
-@app.get("/oauth/authorize", response_class=HTMLResponse)
+@router.get("/oauth/authorize", response_class=HTMLResponse)
 async def oauth_authorize_form(
     client_id: str = "",
     redirect_uri: str = "",
@@ -162,7 +144,7 @@ async def oauth_authorize_form(
     )
 
 
-@app.post("/oauth/authorize")
+@router.post("/oauth/authorize")
 async def oauth_authorize_submit(
     request: Request,
     password: str = Form(...),
@@ -232,7 +214,7 @@ async def oauth_authorize_submit(
     return RedirectResponse(url=f"{redirect_uri}{sep}{urlencode(params)}", status_code=302)
 
 
-@app.post("/oauth/token")
+@router.post("/oauth/token")
 async def oauth_token(request: Request) -> JSONResponse:
     ctype = (request.headers.get("content-type") or "").lower()
     if "application/json" in ctype:
@@ -279,7 +261,7 @@ def _unauthorized_mcp_response(request: Request) -> JSONResponse:
     )
 
 
-@app.post("/mcp")
+@router.post("/mcp")
 async def mcp_endpoint(request: Request):
     auth_header = request.headers.get("authorization", "")
     if not auth_header.startswith("Bearer "):
@@ -343,9 +325,33 @@ async def mcp_endpoint(request: Request):
     )
 
 
-@app.delete("/mcp")
+@router.delete("/mcp")
 async def mcp_delete() -> Response:
     return Response(status_code=200)
+
+
+app = FastAPI(title="Muse Workspace MCP", version="0.1.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.get("/health")
+async def health() -> dict[str, Any]:
+    return {
+        "status": "ok",
+        "service": "muse-workspace-mcp",
+        "allowed_roots": [str(p) for p in mcp_cfg.get_allowed_roots()],
+        "allowed_tools": sorted(mcp_cfg.get_allowed_tools()),
+        "allowed_commands": sorted(mcp_cfg.get_allowed_commands()),
+        "auth_configured": bool(mcp_cfg.MCP_PASSWORD and mcp_cfg.MCP_TOTP_SECRET),
+    }
+
+
+app.include_router(router)
 
 
 if __name__ == "__main__":

@@ -11,6 +11,7 @@ from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from mcp_server.app import router as mcp_router
 from server.api.anthropic_compat import router as anthropic_router
 from server.api.bridge import router as bridge_router
 from server.api.jobs import router as jobs_router
@@ -171,10 +172,18 @@ app.add_middleware(
 )
 
 
+_PUBLIC_PREFIXES = (
+    "/.well-known/",
+    "/oauth/",
+    "/mcp",
+)
+
+
 @app.middleware("http")
 async def optional_api_key_guard(request: Request, call_next):
     """Enforce MUSE_KIT_API_KEY (via Bearer or x-api-key) only when explicitly configured."""
-    if MUSE_KIT_API_KEY and request.url.path not in _PUBLIC_PATHS:
+    path = request.url.path
+    if MUSE_KIT_API_KEY and path not in _PUBLIC_PATHS and not path.startswith(_PUBLIC_PREFIXES):
         auth = request.headers.get("authorization", "")
         x_api_key = request.headers.get("x-api-key", "")
         if auth != f"Bearer {MUSE_KIT_API_KEY}" and x_api_key != MUSE_KIT_API_KEY:
@@ -195,6 +204,7 @@ app.include_router(muse_router)
 app.include_router(jobs_router)
 app.include_router(openai_router)
 app.include_router(anthropic_router)
+app.include_router(mcp_router)
 
 
 @app.websocket("/ws/dashboard")

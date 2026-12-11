@@ -177,3 +177,19 @@ def test_oauth_2fa_flow_and_mcp_sandbox(tmp_path, monkeypatch):
         ).json()["result"]
         assert r_good_cmd["isError"] is False
         assert str(allowed_dir.resolve()) in r_good_cmd["content"][0]["text"]
+
+
+def test_mcp_integrated_into_main_server_with_api_key(monkeypatch):
+    from server import main as main_mod
+
+    monkeypatch.setattr(main_mod, "MUSE_KIT_API_KEY", "sk-main-secret")
+    with TestClient(main_mod.app) as client:
+        # Discovery and OAuth endpoints bypass MUSE_KIT_API_KEY
+        meta = client.get("/.well-known/oauth-authorization-server")
+        assert meta.status_code == 200
+        assert meta.json()["authorization_endpoint"].endswith("/oauth/authorize")
+
+        # /mcp enforces its own 2FA OAuth token (401 with WWW-Authenticate), not blocked by MUSE_KIT_API_KEY
+        unauth = client.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "initialize"})
+        assert unauth.status_code == 401
+        assert "resource_metadata=" in unauth.headers["www-authenticate"]
