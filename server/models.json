@@ -1,0 +1,46 @@
+{
+  "default_model": "muse-default",
+  "default_aspect_ratio": "16:9",
+  "default_image_quality": "original",
+  "models": {
+    "muse-default": {
+      "display_name": "Muse Spark",
+      "aliases": ["muse-default", "muse", "muse-spark", "spark", "default"],
+      "description": "Default Muse AI agentic model (Muse Spark) with native image generation"
+    }
+  },
+  "aspect_ratios": {
+    "16:9": {
+      "prompt_hint": "wide 16:9 landscape aspect ratio",
+      "aliases": ["16:9", "landscape", "wide"]
+    },
+    "9:16": {
+      "prompt_hint": "vertical 9:16 portrait aspect ratio",
+      "aliases": ["9:16", "portrait", "vertical", "tall"]
+    },
+    "1:1": {
+      "prompt_hint": "square 1:1 aspect ratio",
+      "aliases": ["1:1", "square"]
+    },
+    "4:3": {
+      "prompt_hint": "classic 4:3 landscape aspect ratio",
+      "aliases": ["4:3"]
+    },
+    "3:4": {
+      "prompt_hint": "vertical 3:4 portrait aspect ratio",
+      "aliases": ["3:4"]
+    }
+  },
+  "image_qualities": {
+    "original": {
+      "display_name": "Original Full-Res (fs.raw)",
+      "aliases": ["original", "full", "raw", "high", "2k", "hd"],
+      "prefer_lightbox_raw": true
+    },
+    "thumbnail": {
+      "display_name": "Inline Preview (fs.thumbnail)",
+      "aliases": ["thumbnail", "preview", "fast", "1k", "standard"],
+      "prefer_lightbox_raw": false
+    }
+  }
+}

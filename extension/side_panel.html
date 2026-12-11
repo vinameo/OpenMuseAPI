@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <title>Muse Kit — Side Panel</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 14px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0b1120;
+      color: #e2e8f0;
+      font-size: 13px;
+    }
+    h1 { font-size: 16px; margin: 0 0 10px; display: flex; justify-content: space-between; align-items: center; }
+    .pill { font-size: 11px; padding: 3px 8px; border-radius: 999px; font-weight: 600; }
+    .ok { background: #14532d; color: #86efac; }
+    .off { background: #334155; color: #cbd5e1; }
+    .card {
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+    .row { display: flex; justify-content: space-between; align-items: center; margin: 4px 0; }
+    .muted { color: #94a3b8; font-size: 12px; }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    button {
+      background: #2563eb; color: #fff; border: none; border-radius: 6px;
+      padding: 6px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    button.secondary { background: #334155; }
+    .log-list { max-height: 260px; overflow-y: auto; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 11px; }
+    .log-item { padding: 6px 0; border-bottom: 1px solid #1f2937; }
+    .tag { display: inline-block; padding: 1px 6px; border-radius: 4px; font-weight: 600; margin-right: 6px; }
+    .tag-ok { background: #14532d; color: #86efac; }
+    .tag-fail { background: #7f1d1d; color: #fca5a5; }
+    .tag-run { background: #78350f; color: #fcd34d; }
+  </style>
+</head>
+<body>
+  <h1>
+    <span>Muse Kit Console</span>
+    <span id="wsStatus" class="pill off">Offline</span>
+  </h1>
+
+  <div class="card">
+    <div class="row"><span class="muted">Extension Version</span><span id="extVersion" class="muted">-</span></div>
+    <div class="row"><span class="muted">Defaults</span><span>Muse Spark · 16:9 · Original</span></div>
+    <div class="row"><span class="muted">Endpoints</span><span>:8773 HTTP · :9773 WS</span></div>
+    <div class="row"><span class="muted">Capture Mode</span><input type="checkbox" id="captureToggle" /></div>
+    <div class="btn-row">
+      <button id="btnSync">Sync Session</button>
+      <button id="btnProbe" class="secondary">Probe Tab</button>
+      <button id="btnRefreshCaptures" class="secondary">Captures (:8773)</button>
+      <button id="btnClearCaptures" class="secondary">Clear</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row"><strong>Live Profiles (:8773)</strong><span id="profileCount" class="muted">0</span></div>
+    <div id="profilesBox" class="muted">Chưa kết nối tới server :8773</div>
+  </div>
+
+  <div class="card">
+    <div class="row"><strong>Captured Payloads</strong><span id="capCount" class="muted">0</span></div>
+    <div id="capturesBox" class="log-list muted">Bật Capture Mode rồi thao tác trên muse.ai...</div>
+  </div>
+
+  <div class="card">
+    <div class="row"><strong>Extension Request Log</strong></div>
+    <div id="logBox" class="log-list muted">Chưa có request nào.</div>
+  </div>
+
+  <script src="side_panel.js"></script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <title>Muse Kit</title>
+  <style>
+    body {
+      width: 330px;
+      margin: 0;
+      padding: 14px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-size: 13px;
+    }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .title { font-weight: 700; font-size: 15px; color: #f8fafc; }
+    .badge { padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+    .ok { background: #14532d; color: #86efac; }
+    .off { background: #334155; color: #cbd5e1; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+    .row { display: flex; justify-content: space-between; align-items: center; margin: 4px 0; }
+    .muted { color: #94a3b8; font-size: 12px; }
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    button {
+      background: #2563eb; color: #fff; border: none; border-radius: 6px;
+      padding: 7px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    button.secondary { background: #334155; }
+    button:hover { opacity: 0.92; }
+    pre {
+      background: #020617; padding: 8px; border-radius: 6px; font-size: 11px;
+      overflow-x: auto; margin: 8px 0 0; max-height: 120px; color: #cbd5e1;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="title">Muse Kit Bridge</div>
+    <span id="wsBadge" class="badge off">Offline</span>
+  </div>
+
+  <div class="card">
+    <div class="row"><span class="muted">Extension Version</span><span id="extVersion" class="muted">-</span></div>
+    <div class="row"><span class="muted">Server HTTP / WS</span><span>:8773 / :9773</span></div>
+    <div class="row"><span class="muted">Profile ID</span><span id="profileId" class="muted">-</span></div>
+    <div class="row"><span class="muted">Muse Tabs</span><span id="tabCount">0</span></div>
+    <div class="row"><span class="muted">Session Cookies</span><span id="cookieInfo" class="muted">-</span></div>
+    <div class="row"><span class="muted">Requests (OK / Fail)</span><span id="reqStats">0 / 0</span></div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <span><strong>Capture Mode</strong><br/><span class="muted">Bắt payload gửi về :8773</span></span>
+      <input type="checkbox" id="captureToggle" />
+    </div>
+    <div class="row"><span class="muted">Đã capture</span><span id="captureCount">0</span></div>
+  </div>
+
+  <div class="actions">
+    <button id="btnOpenMuse">Mở Muse AI</button>
+    <button id="btnSyncSession" class="secondary">Sync Session</button>
+    <button id="btnProbe" class="secondary">Probe Muse</button>
+    <button id="btnSidePanel" class="secondary">Side Panel</button>
+    <button id="btnReconnect" class="secondary">Reconnect WS</button>
+  </div>
+
+  <pre id="probeOut">Nhấn "Sync Session" hoặc "Probe Muse" để kiểm tra cookie, localStorage, sessionStorage và /api/session trên tab muse.ai.</pre>
+
+  <script src="popup.js"></script>
+</body>
+</html>
