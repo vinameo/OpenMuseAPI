@@ -8,6 +8,7 @@ os.environ.setdefault("MUSE_KIT_DB_PATH", str(_TEST_TMP / "test.db"))
 os.environ["MUSE_KIT_ENABLE_WS"] = "0"
 os.environ["MUSE_KIT_ENABLE_WORKER"] = "0"
 os.environ["MUSE_KIT_ENABLE_KEEPALIVE"] = "0"
+os.environ["MUSE_KIT_ENABLE_MCP"] = "0"
 os.environ["MUSE_KIT_LOAD_PERSISTED"] = "0"
 os.environ["MUSE_KIT_API_KEY"] = ""
 

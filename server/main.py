@@ -6,12 +6,14 @@ import json
 import logging
 from contextlib import asynccontextmanager
 
+import uvicorn
 import websockets
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from mcp_server.app import router as mcp_router
+from mcp_server import config as mcp_cfg
+from mcp_server.app import app as mcp_app
 from server.api.anthropic_compat import router as anthropic_router
 from server.api.bridge import router as bridge_router
 from server.api.jobs import router as jobs_router
@@ -114,6 +116,7 @@ async def lifespan(app: FastAPI):
     ws_enabled = os.environ.get("MUSE_KIT_ENABLE_WS", "1") == "1"
     worker_enabled = os.environ.get("MUSE_KIT_ENABLE_WORKER", "1") == "1"
     keepalive_enabled = os.environ.get("MUSE_KIT_ENABLE_KEEPALIVE", "1") == "1"
+    mcp_enabled = os.environ.get("MUSE_KIT_ENABLE_MCP", "1") == "1"
     ws_task = asyncio.create_task(run_ws_server()) if ws_enabled else None
     worker = get_worker()
     worker_task = asyncio.create_task(worker.start()) if worker_enabled else None
@@ -122,10 +125,31 @@ async def lifespan(app: FastAPI):
         if (keepalive_enabled and SESSION_KEEPALIVE_INTERVAL_S > 0)
         else None
     )
+    mcp_uvicorn = (
+        uvicorn.Server(
+            uvicorn.Config(
+                mcp_app,
+                host=mcp_cfg.MCP_HOST,
+                port=mcp_cfg.MCP_PORT,
+                log_level="info",
+            )
+        )
+        if mcp_enabled
+        else None
+    )
+    mcp_task = asyncio.create_task(mcp_uvicorn.serve()) if mcp_uvicorn is not None else None
+    if mcp_uvicorn is not None:
+        logger.info("Muse Workspace MCP server starting on http://%s:%d/mcp", mcp_cfg.MCP_HOST, mcp_cfg.MCP_PORT)
     logger.info("Muse Kit HTTP API starting on http://%s:%d", API_HOST, API_PORT)
     try:
         yield
     finally:
+        if mcp_uvicorn is not None and mcp_task is not None:
+            mcp_uvicorn.should_exit = True
+            try:
+                await mcp_task
+            except asyncio.CancelledError:
+                pass
         if keepalive_task is not None:
             keepalive_task.cancel()
             try:
@@ -172,18 +196,10 @@ app.add_middleware(
 )
 
 
-_PUBLIC_PREFIXES = (
-    "/.well-known/",
-    "/oauth/",
-    "/mcp",
-)
-
-
 @app.middleware("http")
 async def optional_api_key_guard(request: Request, call_next):
     """Enforce MUSE_KIT_API_KEY (via Bearer or x-api-key) only when explicitly configured."""
-    path = request.url.path
-    if MUSE_KIT_API_KEY and path not in _PUBLIC_PATHS and not path.startswith(_PUBLIC_PREFIXES):
+    if MUSE_KIT_API_KEY and request.url.path not in _PUBLIC_PATHS:
         auth = request.headers.get("authorization", "")
         x_api_key = request.headers.get("x-api-key", "")
         if auth != f"Bearer {MUSE_KIT_API_KEY}" and x_api_key != MUSE_KIT_API_KEY:
@@ -204,7 +220,6 @@ app.include_router(muse_router)
 app.include_router(jobs_router)
 app.include_router(openai_router)
 app.include_router(anthropic_router)
-app.include_router(mcp_router)
 
 
 @app.websocket("/ws/dashboard")
